@@ -239,9 +239,9 @@
     <div class="ctl-group">
       <span class="ctl-label" id="diffLabel">難易度</span>
       <div class="seg" role="group" aria-labelledby="diffLabel" id="diffSeg">
-        <button type="button" data-diff="easy" aria-pressed="true">かんたん<small>五線の中</small></button>
-        <button type="button" data-diff="normal" aria-pressed="false">ふつう<small>加線あり</small></button>
-        <button type="button" data-diff="hard" aria-pressed="false">むずかしい<small>♯ ♭ あり</small></button>
+        <button type="button" data-diff="easy" aria-pressed="false">かんたん<small>五線の中</small></button>
+        <button type="button" data-diff="normal" aria-pressed="true">ふつう<small>加線1本まで</small></button>
+        <button type="button" data-diff="hard" aria-pressed="false">むずかしい<small>♯♭・加線2本まで</small></button>
       </div>
     </div>
     <div class="ctl-group">
@@ -388,8 +388,8 @@
   var DIFFS = {
     easy:   { accidentals:false, ranges:[{clef:"treble", lo:30, hi:38},                          // E4–F5 五線内
                                           {clef:"bass",   lo:18, hi:26}] },                        // G2–A3 五線内
-    normal: { accidentals:false, ranges:[{clef:"treble", lo:28, hi:40},                          // C4–A5
-                                          {clef:"bass",   lo:16, hi:28}] },                        // E2–C4
+    normal: { accidentals:false, ranges:[{clef:"treble", lo:27, hi:41},                          // B3–B5 シ〜シ 加線1本まで
+                                          {clef:"bass",   lo:15, hi:29}] },                        // D2–D4 レ〜レ 加線1本まで
     hard:   { accidentals:true,  ranges:[{clef:"treble", lo:26, hi:42},                          // A3–C6
                                           {clef:"bass",   lo:14, hi:30}] }                         // C2–E4
   };
@@ -402,7 +402,7 @@
 
   /* ================= state ================= */
   var state = {
-    mode:"single", clefMode:"treble", diff:"easy", total:10,
+    mode:"single", clefMode:"treble", diff:"normal", total:10,
     qIndex:0, score:0, streak:0, bestStreak:0,
     answered:0, firstTry:0, times:[], missed:{},
     phrase:[], pos:0,
@@ -1105,7 +1105,7 @@
       b.setAttribute("aria-pressed", b.dataset.clef==="treble" ? "true" : "false");
     });
     clone.querySelectorAll("#diffSeg button").forEach(function(b){
-      b.setAttribute("aria-pressed", b.dataset.diff==="easy" ? "true" : "false");
+      b.setAttribute("aria-pressed", b.dataset.diff==="normal" ? "true" : "false");
     });
     clone.querySelectorAll("#countSeg button").forEach(function(b){
       b.setAttribute("aria-pressed", b.dataset.count==="10" ? "true" : "false");
