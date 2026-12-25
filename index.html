@@ -40,13 +40,13 @@
   .wrap{max-width:1060px;margin:0 auto;padding:18px 16px 34px}
 
   /* ---------- controls ---------- */
-  .controls{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:flex-end;justify-content:space-between}
+  .controls{display:flex;flex-wrap:wrap;gap:14px 16px;align-items:flex-end;justify-content:space-between}
   .ctl-group{display:flex;flex-direction:column;gap:6px}
   .ctl-label{font-size:.78rem;font-weight:700;letter-spacing:.08em;color:var(--muted)}
   .seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;box-shadow:var(--shadow)}
   .seg button{
     border:0;background:transparent;color:var(--muted);font-weight:700;
-    padding:8px 16px;border-radius:9px;line-height:1.25;min-height:40px;
+    padding:8px 12px;border-radius:9px;line-height:1.25;min-height:40px;
   }
   .seg button small{display:block;font-size:.68rem;font-weight:500;opacity:.85}
   .seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
@@ -203,12 +203,12 @@
     .stat .v{font-size:1.12rem}
     .stat .k{font-size:.64rem}
     .piano{height:168px}
-    .seg button{padding:8px 9px;white-space:nowrap}
-    .seg button small{font-size:.62rem}
-    .ctl-group{width:100%}
-    .seg{width:100%}
-    .seg button{flex:1}
-    .controls{gap:12px}
+    .controls{flex-direction:column;align-items:stretch;gap:10px}
+    .ctl-group{width:100%;flex-direction:row;align-items:center;gap:10px}
+    .ctl-label{flex:0 0 4.4em}
+    .seg{flex:1}
+    .seg button{flex:1;padding:8px 4px;white-space:nowrap;font-size:.92rem}
+    .seg button small{display:none}
     .feedback{font-size:1rem}
     .clef-tag{top:8px;left:10px;font-size:.7rem;padding:3px 9px}
     .q-tag{top:8px;right:10px;font-size:.78rem}
@@ -229,10 +229,18 @@
       </div>
     </div>
     <div class="ctl-group">
+      <span class="ctl-label" id="clefLabel">音部記号</span>
+      <div class="seg" role="group" aria-labelledby="clefLabel" id="clefSeg">
+        <button type="button" data-clef="treble" aria-pressed="true">ト音のみ<small>右手・高音</small></button>
+        <button type="button" data-clef="bass" aria-pressed="false">ヘ音のみ<small>左手・低音</small></button>
+        <button type="button" data-clef="mix" aria-pressed="false">ミックス<small>ランダム</small></button>
+      </div>
+    </div>
+    <div class="ctl-group">
       <span class="ctl-label" id="diffLabel">難易度</span>
       <div class="seg" role="group" aria-labelledby="diffLabel" id="diffSeg">
-        <button type="button" data-diff="easy" aria-pressed="true">かんたん<small>ト音記号のみ</small></button>
-        <button type="button" data-diff="normal" aria-pressed="false">ふつう<small>ト音＋ヘ音</small></button>
+        <button type="button" data-diff="easy" aria-pressed="true">かんたん<small>五線の中</small></button>
+        <button type="button" data-diff="normal" aria-pressed="false">ふつう<small>加線あり</small></button>
         <button type="button" data-diff="hard" aria-pressed="false">むずかしい<small>♯ ♭ あり</small></button>
       </div>
     </div>
@@ -266,7 +274,7 @@
       <div class="missed" id="resultMissed"></div>
       <div class="actions">
         <button type="button" class="primary-btn" id="retryBtn">もう一度</button>
-        <button type="button" class="ghost-btn" id="changeDiffBtn">難易度を変える</button>
+        <button type="button" class="ghost-btn" id="changeDiffBtn">設定を変える</button>
       </div>
     </div>
   </section>
@@ -375,18 +383,26 @@
     return names[midi%12] + (Math.floor(midi/12)-1);
   }
 
-  /* 難易度ごとの出題範囲（diatonic値: C4=28） */
+  /* 難易度ごとの出題範囲（diatonic値: C4=28）。
+     音部記号モード（ト音のみ／ヘ音のみ／ミックス）で使う範囲を絞り込む */
   var DIFFS = {
-    easy:   { accidentals:false, ranges:[{clef:"treble", lo:30, hi:38}] },                       // E4–F5 ト音のみ・五線内
+    easy:   { accidentals:false, ranges:[{clef:"treble", lo:30, hi:38},                          // E4–F5 五線内
+                                          {clef:"bass",   lo:18, hi:26}] },                        // G2–A3 五線内
     normal: { accidentals:false, ranges:[{clef:"treble", lo:28, hi:40},                          // C4–A5
                                           {clef:"bass",   lo:16, hi:28}] },                        // E2–C4
     hard:   { accidentals:true,  ranges:[{clef:"treble", lo:26, hi:42},                          // A3–C6
                                           {clef:"bass",   lo:14, hi:30}] }                         // C2–E4
   };
+  /* 現在の音部記号モードで出題してよい範囲だけを返す */
+  function availableRanges(){
+    var ranges = DIFFS[state.diff].ranges;
+    if(state.clefMode==="mix") return ranges;
+    return ranges.filter(function(r){ return r.clef===state.clefMode; });
+  }
 
   /* ================= state ================= */
   var state = {
-    mode:"single", diff:"easy", total:10,
+    mode:"single", clefMode:"treble", diff:"easy", total:10,
     qIndex:0, score:0, streak:0, bestStreak:0,
     answered:0, firstTry:0, times:[], missed:{},
     phrase:[], pos:0,
@@ -528,8 +544,9 @@
   /* ================= question generation ================= */
   function randomNote(){
     var cfg = DIFFS[state.diff];
+    var ranges = availableRanges();
     for(var tries=0; tries<60; tries++){
-      var range = cfg.ranges[Math.floor(Math.random()*cfg.ranges.length)];
+      var range = ranges[Math.floor(Math.random()*ranges.length)];
       var dia = range.lo + Math.floor(Math.random()*(range.hi-range.lo+1));
       var letter = LETTERS[((dia%7)+7)%7];
       var octave = Math.floor(dia/7);
@@ -545,7 +562,8 @@
       state.prevKey = key;
       return note;
     }
-    return makeNote("C",0,4,"treble");
+    return state.clefMode==="bass" ? makeNote("C",0,3,"bass")
+                                   : makeNote("C",0,4,"treble");
   }
 
   function pickAccidental(letter, cfg){
@@ -559,8 +577,9 @@
   /* 連続モード：同じ音部記号で3〜5音。旋律らしく、主に隣〜3度先へ動く */
   function randomPhrase(){
     var cfg = DIFFS[state.diff];
+    var ranges = availableRanges();
     for(var tries=0; tries<60; tries++){
-      var range = cfg.ranges[Math.floor(Math.random()*cfg.ranges.length)];
+      var range = ranges[Math.floor(Math.random()*ranges.length)];
       var len = 3 + Math.floor(Math.random()*3);   // 3〜5音
       var span = range.hi - range.lo;
       var dia = range.lo + 2 + Math.floor(Math.random()*Math.max(1, span-3));
@@ -586,7 +605,9 @@
       state.prevPhraseKey = key;
       return notes;
     }
-    return [makeNote("C",0,4,"treble"), makeNote("D",0,4,"treble"), makeNote("E",0,4,"treble")];
+    return state.clefMode==="bass"
+      ? [makeNote("C",0,3,"bass"), makeNote("D",0,3,"bass"), makeNote("E",0,3,"bass")]
+      : [makeNote("C",0,4,"treble"), makeNote("D",0,4,"treble"), makeNote("E",0,4,"treble")];
   }
 
   /* ================= piano ================= */
@@ -750,8 +771,9 @@
     $("result").classList.remove("show");
     stage.classList.remove("finished");
     $("finishBtn").hidden = state.total!==0;
-    /* 難易度に合わせて画面鍵盤の初期位置を決める */
-    state.pianoBase = state.diff==="easy" ? 60 : 48;
+    /* 音部記号と難易度に合わせて画面鍵盤の初期位置を決める */
+    state.pianoBase = state.clefMode==="bass" ? 36 :
+                      (state.clefMode==="treble" && state.diff==="easy") ? 60 : 48;
     buildPiano();
     nextQuestion();
   }
@@ -1079,6 +1101,9 @@
     clone.querySelectorAll("#modeSeg button").forEach(function(b){
       b.setAttribute("aria-pressed", b.dataset.mode==="single" ? "true" : "false");
     });
+    clone.querySelectorAll("#clefSeg button").forEach(function(b){
+      b.setAttribute("aria-pressed", b.dataset.clef==="treble" ? "true" : "false");
+    });
     clone.querySelectorAll("#diffSeg button").forEach(function(b){
       b.setAttribute("aria-pressed", b.dataset.diff==="easy" ? "true" : "false");
     });
@@ -1139,6 +1164,7 @@
     });
   }
   segWire("modeSeg","mode",function(v){ state.mode=v; startGame(); });
+  segWire("clefSeg","clef",function(v){ state.clefMode=v; startGame(); });
   segWire("diffSeg","diff",function(v){ state.diff=v; startGame(); });
   segWire("countSeg","count",function(v){ state.total=parseInt(v,10); startGame(); });
 
